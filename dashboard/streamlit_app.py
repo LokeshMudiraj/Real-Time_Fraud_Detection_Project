@@ -359,9 +359,15 @@ with st.sidebar:
     st.markdown('<div class="sidebar-brand">🛡️ Fraud Intelligence</div>', unsafe_allow_html=True)
     st.markdown('<div class="sidebar-caption">Enterprise risk monitoring</div>', unsafe_allow_html=True)
 
+    
     api_url = st.text_input(
-        "FastAPI base URL", value="http://127.0.0.1:8000"
+        "FastAPI base URL",
+        value=st.secrets.get(
+            "API_URL",
+            "http://127.0.0.1:8000"
+        )
     ).rstrip("/")
+
 
     health = check_api(api_url)
     if health:
