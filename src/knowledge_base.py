@@ -17,10 +17,21 @@ FAISS_DIR = PROJECT_ROOT / "faiss_db"
 INDEX_NAME = "fraud_project_knowledge"
 
 
+import os
+
 def get_embeddings():
     """Initialize Gemini embeddings."""
+
+    api_key = os.getenv("GOOGLE_API_KEY")
+
+    if not api_key:
+        raise ValueError(
+            "GOOGLE_API_KEY is missing. Configure it in Streamlit Cloud Secrets."
+        )
+
     return GoogleGenerativeAIEmbeddings(
-        model="models/gemini-embedding-001"
+        model="models/gemini-embedding-001",
+        google_api_key=api_key,
     )
 
 
@@ -73,23 +84,7 @@ def build_knowledge_base():
 
 
 def get_vector_store():
-    index_file = FAISS_DIR / f"{INDEX_NAME}.faiss"
-    metadata_file = FAISS_DIR / f"{INDEX_NAME}.pkl"
-
-    if index_file.exists() and metadata_file.exists():
-        try:
-            print("Loading FAISS index...", flush=True)
-
-            return FAISS.load_local(
-                str(FAISS_DIR),
-                get_embeddings(),
-                index_name=INDEX_NAME,
-                allow_dangerous_deserialization=True,
-            )
-
-        except Exception as e:
-            print(f"FAISS loading failed: {e}", flush=True)
-            print("Creating a fresh FAISS index...", flush=True)
+    print("Building a fresh FAISS knowledge base...", flush=True)
 
     return build_knowledge_base()
 
