@@ -73,19 +73,25 @@ def build_knowledge_base():
 
 
 def get_vector_store():
-    """Load an existing FAISS index."""
+    if FAISS_DIR.exists():
+        try:
+            print("Loading existing FAISS index...", flush=True)
 
-    if not FAISS_DIR.exists():
-        raise FileNotFoundError(
-            "FAISS index not found. Run build_knowledge_base() first."
-        )
+            return FAISS.load_local(
+                str(FAISS_DIR),
+                get_embeddings(),
+                index_name=INDEX_NAME,
+                allow_dangerous_deserialization=True,
+            )
 
-    return FAISS.load_local(
-        str(FAISS_DIR),
-        get_embeddings(),
-        index_name=INDEX_NAME,
-        allow_dangerous_deserialization=True,
-    )
+        except Exception as e:
+            print(
+                f"Existing FAISS index could not be loaded: {e}",
+                flush=True
+            )
+            print("Rebuilding FAISS index...", flush=True)
+
+    return build_knowledge_base()
 
 
 if __name__ == "__main__":
