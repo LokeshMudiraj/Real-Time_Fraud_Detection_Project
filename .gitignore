@@ -7,4 +7,3 @@ logs/*.log
 .env
 .env.*
 !.env.example
-faiss_db/
