@@ -3,5 +3,7 @@ __pycache__/
 .pytest_cache/
 models/*.pkl
 logs/*.log
-.env
 /venv
+.env
+.env.*
+!.env.example

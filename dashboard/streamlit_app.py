@@ -18,6 +18,7 @@ if ROOT_DIR not in sys.path:
 
 from src.config import DATA_PATH, MODEL_PATH, FRAUD_THRESHOLD
 from src.preprocessing import engineer_features
+from src.chatbot import get_chat_response
 
 st.set_page_config(
     page_title="Fraud Intelligence",
@@ -408,10 +409,11 @@ st.markdown(
 if load_error:
     st.error(f"Dataset error: {load_error}")
 
-tab_overview, tab_scorer, tab_explorer = st.tabs([
+tab_overview, tab_scorer, tab_explorer, tab_assistant = st.tabs([
     "Overview",
     "Score a transaction",
     "Transactions",
+    "AI Assistant",
 ])
 
 # ============================================================
@@ -1096,6 +1098,66 @@ with tab_explorer:
                 "CSV export includes all records matching the filters "
                 "and search criteria, not just the first 1,000 displayed rows."
             )
+
+
+
+with tab_assistant:
+    print("DASHBOARD: AI Assistant tab started", flush=True)
+
+    st.markdown("#### AI Fraud Intelligence Assistant")
+    st.caption(
+        "Ask questions about fraud patterns, transaction data, "
+        "the ML model, and project architecture."
+    )
+
+    if "fraud_chat_history" not in st.session_state:
+        st.session_state.fraud_chat_history = []
+
+    for message in st.session_state.fraud_chat_history:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    print("DASHBOARD: Chat history displayed", flush=True)
+
+    if question := st.chat_input(
+        "Ask about fraud patterns, locations, model, or project..."
+    ):
+        print("DASHBOARD: New question received", flush=True)
+
+        st.session_state.fraud_chat_history.append(
+            {"role": "user", "content": question}
+        )
+
+        with st.chat_message("user"):
+            st.markdown(question)
+
+        with st.chat_message("assistant"):
+            with st.spinner("Analyzing project information..."):
+                try:
+                    print("DASHBOARD: Calling chatbot", flush=True)
+
+                    answer = get_chat_response(question)
+
+                    print(
+                        "DASHBOARD: Chatbot returned successfully",
+                        flush=True
+                    )
+
+                except Exception:
+                    logging.exception("Chatbot request failed")
+                    answer = "Sorry, I couldn't process that question."
+
+            print("DASHBOARD: Displaying answer", flush=True)
+
+            st.markdown(answer)
+
+            print("DASHBOARD: Answer displayed", flush=True)
+
+        st.session_state.fraud_chat_history.append(
+            {"role": "assistant", "content": answer}
+        )
+
+        print("DASHBOARD: Chat history updated", flush=True)
 
 
 # ============================================================

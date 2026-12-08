@@ -1,0 +1,565 @@
+REAL-TIME FRAUD DETECTION PROJECT DETAILED KNOWLEDGE BASE — DATA
+GENERATION AND PROJECT DETAILS
+=============================================================
+
+DOCUMENT PURPOSE
+
+This document is intended to be indexed by the project’s RAG chatbot. It
+explains the Real-Time Fraud Detection project, the synthetic
+transaction generator, exact category values, fraud-generation logic,
+feature engineering, dataset statistics, analytics, backend, dashboard,
+Gemini chatbot, and FAISS retrieval.
+
+SOURCE-OF-TRUTH RULE
+
+The supplied Python source code and the current CSV dataset are
+authoritative. Some values in this document are fixed by source code
+(such as category lists and random ranges). Dataset counts are
+observations from the current generated CSV and may change if the CSV is
+regenerated, the seed changes, or generator parameters change.
+
+The dataset is synthetic. It is not real bank, customer, merchant, or
+payment-network data. Do not describe its statistics as real-world fraud
+trends.
+
+1. PROJECT OVERVIEW
+
+Project name: Real-Time Fraud Detection.
+
+Purpose: A demonstration application for identifying potentially
+fraudulent mobile-payment transactions using a machine-learning model.
+It combines synthetic transaction data, preprocessing, a trained model,
+FastAPI, a Streamlit dashboard, analytics functions, and a
+Gemini-powered RAG assistant.
+
+Known application areas: - Transaction fraud scoring. - Fraud and
+transaction analytics. - API-based prediction and health checks. -
+Streamlit dashboard. - AI Fraud Intelligence Assistant. - Document
+retrieval through Gemini embeddings and FAISS.
+
+Do not claim live payment-network monitoring unless a live source is
+actually connected. The included CSV is generated locally by the
+project.
+
+2. PROJECT DIRECTORY
+
+Project root: Real-Time_Fraud_Detection_Project/
+
+Important paths: - dashboard/streamlit_app.py: Streamlit dashboard. -
+src/config.py: project paths, feature names, target, threshold and
+random seed. - src/data_generator.py (or the file containing
+generate_data): synthetic data creator. - src/preprocessing.py: model
+feature engineering. - src/chatbot.py: RAG chatbot and Gemini response
+generation. - src/knowledge_base.py: document loading, splitting, FAISS
+indexing and loading. - src/fraud_tools.py: dataset analytics tools. -
+src/api.py: FastAPI prediction and health endpoints, if this is the
+active API file. - data/synthetic_mobile_payments.csv: generated
+transaction dataset. - models/fraud_model.pkl: configured serialized
+model path. - logs/predictions.log: configured prediction log path. -
+knowledge_base/: source text documents for RAG. - faiss_db/: saved FAISS
+index and metadata. - tests/ and test_*.py: test files.
+
+3. SYNTHETIC DATA GENERATOR — EXACT SOURCE-CODE BEHAVIOUR
+
+The supplied generator imports: - pandas as pd - numpy as np - random -
+DATA_PATH and RANDOM_STATE from src.config
+
+Function: generate_data(n=10000, fraud_ratio=0.025)
+
+Default parameters: - n = 10,000 records. - fraud_ratio = 0.025, which
+is a 2.5% probability used for each record’s initial fraud-label draw.
+
+Reproducibility: - np.random.seed(RANDOM_STATE) -
+random.seed(RANDOM_STATE) - RANDOM_STATE is 42 in src/config.py. Both
+NumPy’s random generator and Python’s random generator are seeded.
+
+Important distinction: fraud_ratio=0.025 is the probability used to
+generate a fraud label, not a guarantee that exactly 250 rows will be
+fraudulent. The final number is determined by the random draws. The
+current previously inspected CSV contained 262 fraud-labelled records
+(2.62%). Regenerating the file with the same code, same Python/library
+behaviour, same seed and same parameters should reproduce the same
+sequence, but changing code, libraries, parameters, or random calls can
+change the result.
+
+4. GENERATED CATEGORIES AND IDENTIFIERS
+
+Locations: - Delhi - Mumbai - Bangalore - Kolkata - Chennai - Hyderabad
+
+The generator chooses a location using random.choice(locations). Each of
+the six locations has an equal selection probability at the point of
+selection. Actual row counts may differ due to random sampling.
+
+Device types: - Android - iOS - Web
+
+The generator chooses a device using random.choice(device_types). Each
+of the three device categories has an equal selection probability at the
+point of selection. Actual row counts may differ.
+
+Transaction types: - transfer - top-up - bill - purchase
+
+The generator chooses a transaction type using
+random.choice(transaction_types). Each of the four transaction
+categories has an equal selection probability at the point of selection.
+Actual row counts may differ.
+
+User identifiers: - user_ids = range(1000, 1200) - Possible user IDs:
+1000 through 1199 inclusive. - There are 200 possible user IDs. - A user
+is selected randomly for each transaction.
+
+Merchant identifiers: - merchant_ids = range(2000, 2100) - Possible
+merchant IDs: 2000 through 2099 inclusive. - There are 100 possible
+merchant IDs. - A merchant is selected randomly for each transaction.
+
+The generator uses random.choice for user IDs, merchant IDs, locations,
+devices, and transaction types. Do not infer that each user or merchant
+has the same number of transactions; random selection can produce uneven
+counts.
+
+5. TIMESTAMP GENERATION
+
+The generator sets: start_ts = current timestamp minus 60 days.
+
+For n transactions, it generates n random integer offsets in seconds
+from: 0 up to, but not including, 60 * 24 * 3600 seconds.
+
+It adds those offsets to start_ts, sorts the resulting timestamps, and
+assigns the sorted timestamps to the generated records in order.
+
+Consequences: - The generated dataset covers an approximately 60-day
+period ending near the time the generator is run. - Timestamps are
+sorted in ascending order in the output generation loop. - The exact
+date range changes whenever the generator is run because it uses
+pd.Timestamp.now(). - The timestamp is saved as text in YYYY-MM-DD
+HH:MM:SS format. - The timestamp is later converted to datetime by
+feature engineering when present.
+
+Do not state fixed calendar dates for the dataset unless they are read
+from the current CSV.
+
+6. TRANSACTION AMOUNT GENERATION
+
+For every transaction: - A base amount is selected uniformly with
+random.uniform(10, 10000). - The amount is rounded to two decimal
+places. - If the transaction is labelled fraud, the base amount is
+multiplied by another random factor selected from 1.8 to 5.0. - The
+resulting amount is rounded to two decimal places before being stored.
+
+Interpretation: - Legitimate-labelled rows use a base amount in the 10
+to 10,000 range, rounded to two decimals. - Fraud-labelled rows use the
+base amount multiplied by a factor between 1.8 and 5.0, then rounded to
+two decimals. - A fraud transaction’s final amount can therefore exceed
+10,000. - This is a synthetic pattern deliberately introduced by the
+generator. - Do not claim that real fraud transactions always have
+larger amounts.
+
+7. FRAUD LABEL GENERATION
+
+For each row, the generator initially sets: is_fraud = 1 if
+random.random() < fraud_ratio else 0.
+
+With the default fraud_ratio=0.025: - Each row has a 2.5% probability of
+being initially labelled fraudulent. - Each row has a 97.5% probability
+of being initially labelled legitimate. - This does not force an exact
+class count.
+
+The target column is: - is_fraud - 1 means fraud-labelled. - 0 means
+legitimate-labelled.
+
+The fraud label is generated synthetically; it is not the result of a
+human investigation or an actual bank fraud report.
+
+8. USER LOCATION AND TRANSACTION VELOCITY FEATURES
+
+The generator maintains two dictionaries: - user_last_loc: most recently
+assigned location for each user. - user_last_ts: most recently assigned
+timestamp for each user.
+
+For each row: 1. A user ID is selected. 2. A timestamp is assigned from
+the globally sorted timestamp list. 3. A location is randomly selected.
+4. The generator checks whether the user has a previous location. 5. If
+the user has a previous location and the newly selected location differs
+from it, loc_changed is set to 1. Otherwise it is 0. 6. If the user has
+a previous timestamp, time_diff_mins is calculated as the difference
+between the current timestamp and that user’s previous timestamp, in
+minutes. 7. If this is the user’s first transaction, time_diff_mins is
+set to 9999.0. 8. For a fraud-labelled row, there is an additional 70%
+random chance of forcing: - loc_changed = 1 - time_diff_mins to a random
+value from 0.5 to 15.0 minutes. 9. The latest location and timestamp are
+stored for the user.
+
+Important nuance about location_deviation: The fraud rule changes the
+loc_changed indicator to 1, but it does not change the actual randomly
+selected location to a different city. Therefore, for a fraud-labelled
+row, location_deviation may be 1 even when the current location string
+is the same as the user’s previous location. This is a synthetic risk
+signal, not proof that the transaction physically moved between cities.
+
+Important nuance about time: The generator sorts all timestamps
+globally, then processes rows in that order. A user’s transaction
+timestamps are therefore non-decreasing as that user’s records are
+encountered. The forced 0.5-to-15-minute interval is a synthetic feature
+override for selected fraud-labelled rows; it is not recalculated from
+the actual timestamp.
+
+9. EXACT CSV COLUMNS CREATED
+
+The generator creates these columns in this order:
+
+1.  transaction_id
+    -   Generated identifier in the format TXN followed by a six-digit,
+        zero-padded row index, for example TXN000000.
+    -   Unique row identifier in the generated file.
+
+2.  timestamp
+    -   Transaction timestamp formatted YYYY-MM-DD HH:MM:SS.
+
+3.  user_id
+    -   Randomly selected integer from 1000 through 1199.
+
+4.  amount
+    -   Synthetic transaction amount, rounded to two decimals.
+    -   Fraud-labelled rows receive a multiplier between 1.8 and 5.0.
+
+5.  merchant_id
+    -   Randomly selected integer from 2000 through 2099.
+
+6.  location
+    -   One of Delhi, Mumbai, Bangalore, Kolkata, Chennai, Hyderabad.
+
+7.  device_type
+    -   One of Android, iOS, Web.
+
+8.  transaction_type
+    -   One of transfer, top-up, bill, purchase.
+
+9.  location_deviation
+    -   The loc_changed indicator.
+    -   1 indicates the generator’s location-deviation signal was set.
+    -   0 indicates it was not set.
+
+10. mins_since_last_txn
+    -   Time in minutes since the previous transaction for that user, as
+        tracked by the generator.
+    -   First transaction for a user gets 9999.0.
+    -   Selected fraud-labelled rows may be assigned a synthetic short
+        interval between 0.5 and 15.0.
+
+11. is_fraud
+    -   Binary target label: 1 fraud-labelled, 0 legitimate-labelled.
+
+12. CURRENT DATASET SNAPSHOT AND KNOWN COUNTS
+
+    A previously inspected generated CSV contained:
+
+-   Total transactions: 10,000.
+-   Fraud-labelled transactions: 262.
+-   Legitimate-labelled transactions: 9,738.
+-   Fraud rate: 2.62%.
+
+Calculation: 262 / 10,000 * 100 = 2.62%.
+
+The generator’s default fraud_ratio is 2.5%, but the observed dataset
+fraud rate was 2.62%. This is expected because fraud_ratio is a per-row
+probability, not an exact quota.
+
+Previously calculated fraud counts by location: - Chennai: 54 - Mumbai:
+46 - Kolkata: 43 - Bangalore: 41 - Hyderabad: 40 - Delhi: 38 Total: 262.
+
+Previously calculated fraud counts by transaction type: - top-up: 84 -
+bill: 71 - purchase: 58 - transfer: 49 Total: 262.
+
+Previously calculated fraud counts by device type: - Android: 90 - Web:
+89 - iOS: 83 Total: 262.
+
+These counts are the known snapshot from the earlier CSV analysis. They
+are not guaranteed by the generator source code. Recalculate them from
+the current CSV after regenerating the dataset.
+
+11. IMPORTANT INTERPRETATION OF COUNTS AND RATES
+
+A fraud count is the number of rows labelled is_fraud=1 in a group.
+
+A fraud rate for a group is: (group fraud count / group total
+transaction count) * 100.
+
+A city with the highest fraud count does not necessarily have the
+highest fraud rate. The city may simply have more total transactions.
+
+The same caution applies to device type and transaction type. Compare
+rates and denominators, not only counts, when discussing relative risk.
+
+All city/device/type comparisons in this project are based on synthetic
+data. They should not be presented as evidence that a real city, device,
+or transaction type is inherently more fraudulent.
+
+12. CONFIGURATION: src/config.py
+
+Known configuration values: - BASE_DIR: project root, calculated
+relative to src/config.py. - DATA_PATH:
+data/synthetic_mobile_payments.csv. - MODEL_PATH:
+models/fraud_model.pkl. - LOG_PATH: logs/predictions.log. -
+CATEGORICAL_COLS: location, device_type, transaction_type. -
+NUMERIC_COLS: amount, user_id, merchant_id, location_deviation,
+mins_since_last_txn, hour, dayofweek, is_night. - TARGET_COL:
+is_fraud. - FRAUD_THRESHOLD: 0.50. - RANDOM_STATE: 42.
+
+13. FEATURE ENGINEERING: src/preprocessing.py
+
+Function: engineer_features(df, feature_columns=None)
+
+Known behavior: - Copies the DataFrame. - If timestamp exists, converts
+it to datetime. - Derives hour from timestamp. - Derives dayofweek from
+timestamp. - Derives is_night as 1 for hours 23, 0, 1, 2, 3, 4, 5;
+otherwise 0. - Drops transaction_id, timestamp, and is_fraud from the
+feature matrix if present. - One-hot encodes available location,
+device_type, and transaction_type columns with pandas.get_dummies(…,
+drop_first=True). - If feature_columns is supplied, adds missing columns
+with zero and reorders columns to match feature_columns. - Returns the
+resulting feature matrix.
+
+Potential edge case: If timestamp is absent and hour is also absent, the
+current implementation’s is_night calculation can raise a KeyError.
+Input validation or a safe default should be added if this input shape
+is possible.
+
+14. FRAUD ANALYTICS TOOLS: src/fraud_tools.py
+
+The file defines four LangChain tools:
+
+get_fraud_summary(): - Loads the synthetic CSV. - Calculates total
+transactions. - Calculates fraud count using is_fraud.sum(). -
+Calculates legitimate count. - Calculates overall fraud rate.
+
+get_fraud_by_location(): - Groups by location. - Calculates
+total_transactions and fraud_count. - Calculates fraud_rate. - Sorts by
+fraud_count descending.
+
+get_fraud_by_transaction_type(): - Groups by transaction_type. -
+Calculates total_transactions and fraud_count. - Calculates
+fraud_rate. - Sorts by fraud_count descending.
+
+get_fraud_by_device(): - Groups by device_type. - Calculates
+total_transactions and fraud_count. - Calculates fraud_rate. - Sorts by
+fraud_count descending.
+
+These functions are decorated with LangChain @tool and collected in
+FRAUD_TOOLS.
+
+Integration warning: Defining FRAUD_TOOLS does not mean the chatbot
+automatically calls them. The previously reviewed src/chatbot.py
+implementation retrieved documents from FAISS and called Gemini. Unless
+explicit tool-calling logic is added, the chatbot does not execute these
+four tools at question time. Static figures in this document are
+retrieved as document context; they can become stale if the CSV changes.
+
+15. TECHNOLOGY STACK
+
+-   Python 3.11.9 in the reported development environment.
+-   pandas and NumPy for data manipulation and generation.
+-   scikit-learn for machine-learning functionality.
+-   FastAPI and Uvicorn for API serving.
+-   Pydantic for request/response validation.
+-   Streamlit for dashboard UI.
+-   Altair and Matplotlib for visualization.
+-   Requests and httpx for HTTP operations and tests.
+-   LangChain for prompts, documents, splitting, and vector-store
+    integration.
+-   langchain-google-genai for Gemini model and embedding integration.
+-   Google Gemini chat model: gemini-2.5-flash.
+-   Google Gemini embedding model: models/gemini-embedding-001.
+-   FAISS CPU for local vector similarity search.
+-   langchain-community for the LangChain FAISS vector-store
+    implementation.
+-   python-dotenv for environment-variable loading.
+-   pytest for automated tests.
+
+16. FASTAPI BACKEND
+
+The project includes a FastAPI backend. Known endpoint roles: - GET
+/health: health/status check. - POST /predict: fraud prediction.
+
+The exact request and response schemas, model-loading details, status
+codes, and error behavior must be read from the current src/api.py
+source. Do not invent request fields or response examples.
+
+17. STREAMLIT DASHBOARD
+
+Main file: dashboard/streamlit_app.py.
+
+Known dashboard sections: - Overview. - Score a transaction. -
+Transactions. - AI Assistant.
+
+The AI Assistant stores chat history in Streamlit session state, accepts
+a user question through st.chat_input, calls
+get_chat_response(question), and displays the returned answer. The
+dashboard has previously imported project configuration, preprocessing,
+and chatbot code.
+
+The dashboard has also been described as using FastAPI for health and
+prediction operations. Verify current source code for exact endpoint
+behavior.
+
+18. GEMINI RAG CHATBOT
+
+Main file: src/chatbot.py.
+
+Chat model: - gemini-2.5-flash.
+
+Embedding model: - models/gemini-embedding-001.
+
+Environment: - python-dotenv loads environment variables. - The Gemini
+API key must be stored securely in .env or a deployment secret. - Never
+include the key in source code, documentation, logs, or Git commits. -
+.env should be ignored by Git.
+
+RAG flow: 1. User submits a question. 2. The chatbot calls FAISS
+similarity_search(question, k=3). 3. FAISS returns up to three relevant
+document chunks. 4. The chatbot combines their page_content into
+context. 5. The prompt includes project context and the user’s question.
+6. Gemini generates the response. 7. The chatbot returns the response
+text.
+
+Prompt rules: - Focus on the fraud detection project, fraud detection,
+machine learning, transaction analytics, and fraud prevention. - State
+clearly when information is missing. - Do not invent statistics or
+capabilities. - Do not claim access to live transactions. - Do not
+reveal secrets. - Explain technical concepts in simple professional
+English.
+
+19. FAISS KNOWLEDGE BASE
+
+Knowledge source folder: knowledge_base/
+
+FAISS persistence folder: faiss_db/
+
+Index name: fraud_project_knowledge
+
+Known builder behavior: - Reads .txt documents in knowledge_base/. -
+Creates LangChain Document objects. - Stores source filename in
+metadata. - Splits documents using RecursiveCharacterTextSplitter. -
+Chunk size: 800 characters. - Chunk overlap: 150 characters. - Generates
+vectors using Gemini embeddings. - Builds a FAISS index. - Saves the
+index and metadata locally.
+
+Retriever behavior: - Loads the saved FAISS index. - Uses Gemini
+embeddings for query embedding. - Retrieves three most similar chunks
+(k=3).
+
+Security: The FAISS loader may use allow_dangerous_deserialization=True
+for local pickle metadata. Only load files created by this project or
+otherwise fully trusted. Never load arbitrary pickle files from
+untrusted sources.
+
+Maintenance: When knowledge-base documents change, rebuild the FAISS
+index. Ensure the saved index is included in deployment or rebuilt as
+part of deployment.
+
+20. TESTING STATUS OBSERVED DURING DEVELOPMENT
+
+The standalone test_chatbot.py successfully: - started the chatbot
+request; - retrieved three FAISS documents; - prepared the Gemini
+prompt; - called Gemini; - received a Gemini response; - answered that
+the dataset contained 262 fraud-labelled transactions.
+
+The test_dashboard_chat.py successfully: - imported Altair; - imported
+pandas; - imported Requests; - imported Streamlit; - imported project
+config and preprocessing; - imported chatbot; - retrieved three FAISS
+documents; - received a Gemini response; - answered that 262 of 10,000
+records were fraud-labelled.
+
+These results show that the FAISS chatbot and dashboard-library
+integration test worked in the reported local environment at that time.
+Re-run tests after dependency, source-code, or deployment changes.
+
+21. DEPLOYMENT CHECKLIST
+
+-   Use a supported Python version and the tested dependency versions.
+-   Install dependencies from the final requirements file.
+-   Include the model file if prediction requires it.
+-   Include the transaction CSV if analytics tools require it.
+-   Include knowledge_base text documents.
+-   Include faiss_db or rebuild it during deployment.
+-   Configure the Gemini API key as a secret environment variable.
+-   Do not commit .env.
+-   Ensure logs directory exists or is created by the application.
+-   Test FastAPI health endpoint.
+-   Test prediction endpoint with the actual schema.
+-   Start Streamlit dashboard.
+-   Test chatbot retrieval and Gemini response.
+-   Run automated tests.
+-   Remove obsolete ChromaDB imports/dependencies only after FAISS is
+    confirmed.
+-   Do not delete faiss_db as part of routine cleanup.
+
+22. QUICK FACTS FOR THE CHATBOT
+
+Q: What locations are generated? A: Delhi, Mumbai, Bangalore, Kolkata,
+Chennai, Hyderabad.
+
+Q: What device types are generated? A: Android, iOS, Web.
+
+Q: What transaction types are generated? A: transfer, top-up, bill,
+purchase.
+
+Q: What user IDs can be generated? A: Integers from 1000 through 1199.
+
+Q: What merchant IDs can be generated? A: Integers from 2000 through
+2099.
+
+Q: How many records are generated by default? A: 10,000.
+
+Q: What is the default fraud_ratio? A: 0.025, or 2.5% probability per
+row; it does not guarantee an exact 2.5% count.
+
+Q: How are timestamps generated? A: Random seconds within a 60-day
+interval beginning at approximately now minus 60 days; timestamps are
+sorted before assignment to rows.
+
+Q: How are normal transaction amounts generated? A: A random base amount
+between 10 and 10,000, rounded to two decimals.
+
+Q: How are fraud-labelled amounts generated? A: The base amount is
+multiplied by a random factor between 1.8 and 5.0.
+
+Q: How is a fraud label generated? A: is_fraud is 1 when random.random()
+is less than fraud_ratio; otherwise 0.
+
+Q: What extra synthetic pattern is applied to some fraud-labelled rows?
+A: With a 70% random chance, location_deviation is forced to 1 and
+mins_since_last_txn is assigned a random value from 0.5 to 15 minutes.
+
+Q: What are the dataset columns? A: transaction_id, timestamp, user_id,
+amount, merchant_id, location, device_type, transaction_type,
+location_deviation, mins_since_last_txn, is_fraud.
+
+Q: What were the observed overall counts in the previously inspected
+CSV? A: 10,000 total; 262 fraud-labelled; 9,738 legitimate-labelled;
+2.62% fraud rate.
+
+Q: What were the observed city fraud counts? A: Chennai 54; Mumbai 46;
+Kolkata 43; Bangalore 41; Hyderabad 40; Delhi 38. These are snapshot
+counts and may change if the CSV is regenerated.
+
+Q: What were the observed transaction-type fraud counts? A: top-up 84;
+bill 71; purchase 58; transfer 49.
+
+Q: What were the observed device fraud counts? A: Android 90; Web 89;
+iOS 83.
+
+Q: What is the configured fraud threshold? A: 0.50.
+
+Q: Which vector store is used after migration? A: FAISS CPU.
+
+Q: Which Gemini chat model is configured? A: gemini-2.5-flash.
+
+Q: Which embedding model is configured? A: models/gemini-embedding-001.
+
+Q: How many chunks are retrieved per chatbot question? A: The chatbot
+uses similarity_search with k=3.
+
+Q: Does the chatbot automatically execute FRAUD_TOOLS? A: Not in the
+previously reviewed chatbot code. Explicit tool-calling integration is
+required before it can dynamically execute those analytics functions.
+
+END OF KNOWLEDGE BASE
