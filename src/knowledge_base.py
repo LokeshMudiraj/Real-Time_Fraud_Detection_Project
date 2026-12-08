@@ -73,9 +73,12 @@ def build_knowledge_base():
 
 
 def get_vector_store():
-    if FAISS_DIR.exists():
+    index_file = FAISS_DIR / f"{INDEX_NAME}.faiss"
+    metadata_file = FAISS_DIR / f"{INDEX_NAME}.pkl"
+
+    if index_file.exists() and metadata_file.exists():
         try:
-            print("Loading existing FAISS index...", flush=True)
+            print("Loading FAISS index...", flush=True)
 
             return FAISS.load_local(
                 str(FAISS_DIR),
@@ -85,11 +88,8 @@ def get_vector_store():
             )
 
         except Exception as e:
-            print(
-                f"Existing FAISS index could not be loaded: {e}",
-                flush=True
-            )
-            print("Rebuilding FAISS index...", flush=True)
+            print(f"FAISS loading failed: {e}", flush=True)
+            print("Creating a fresh FAISS index...", flush=True)
 
     return build_knowledge_base()
 
